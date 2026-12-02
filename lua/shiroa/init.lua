@@ -63,8 +63,16 @@ local function send_live_edit(path, content)
       return
     end
 
-    tcp:write(req, function()
-      if not tcp:is_closing() then
+    tcp:read_start(function(rerr, chunk)
+      if rerr or not chunk then
+        if not tcp:is_closing() then
+          tcp:close()
+        end
+      end
+    end)
+
+    tcp:write(req, function(werr)
+      if werr and not tcp:is_closing() then
         tcp:close()
       end
     end)
@@ -266,6 +274,14 @@ function M.setup(opts)
         end
       end,
     })
+
+    for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_is_loaded(bufnr) and vim.bo[bufnr].filetype == "typst" then
+        if find_book_root(bufnr) then
+          M.attach(bufnr)
+        end
+      end
+    end
   end
 end
 
